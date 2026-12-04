@@ -5,8 +5,8 @@ import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorSimple;
 
-@TeleOp(name = "Mecanum TeleOp", group = "TeleOp")
-public class MecanumTeleOp extends LinearOpMode {
+@TeleOp(name = "Code 4266", group = "TeleOp")
+public class Code4266 extends LinearOpMode {
 
     // Drive motors (Control Hub): FR = 0, BR = 1, BL = 2, FL = 3
     private DcMotor FR, BR, BL, FL;
