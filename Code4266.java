@@ -40,7 +40,7 @@ public class Code4266 extends LinearOpMode {
     private static final double SLOW_MODE_SCALE = 0.50;  // drivetrain power when slow mode is ON
     private static final double FULL_SCALE      = 1.00;  // drivetrain power when slow mode is OFF
     private static final double INTAKE_POWER    = 1.00;  // intake forward/reverse power
-    private static final int    SHOOTER_DEFAULT_PERCENT = 70;  // shooter speed at start
+    private static final int    SHOOTER_DEFAULT_PERCENT = 53;  // shooter speed at start
     private static final int    SHOOTER_MIN_PERCENT     = 0;
     private static final int    SHOOTER_MAX_PERCENT     = 100;
     private static final int    SHOOTER_STEP_PERCENT    = 1;   // change per D-Pad press
