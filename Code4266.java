@@ -4,6 +4,7 @@ import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorSimple;
+import com.qualcomm.robotcore.hardware.Servo;
 
 /**
  * Code4266 - FTC TeleOp for REV Control Hub / Expansion Hub (Java).
@@ -13,9 +14,12 @@ import com.qualcomm.robotcore.hardware.DcMotorSimple;
  *   Left stick X ........ Strafe left / right
  *   Right stick X ....... Turn left / right
  *   Y (toggle) .......... Slow mode ON/OFF (drivetrain at 50% when ON, 100% when OFF)
- *   Left Bumper (hold) .. Intake forward
- *   A (hold) ............ Intake reverse (eject)
+ *   Left Bumper (toggle)  Intake forward ON/OFF
+ *   A (toggle) .......... Intake reverse (eject) ON/OFF
  *   Right Bumper (toggle) Shooter ON/OFF (starts at 70%)
+ *   D-Pad Up (toggle) ... Servo "serv" moves between position 0 and its toggled position
+ *
+ * GAMEPAD 2 CONTROLS
  *   D-Pad Up ............ Shooter speed +1% per press (stays at the new value)
  *   D-Pad Down .......... Shooter speed -1% per press (stays at the new value)
  *
@@ -29,6 +33,7 @@ public class Code4266 extends LinearOpMode {
     // ======================= HARDWARE =======================
     private DcMotor FR, BR, BL, FL;     // Drivetrain (Control Hub)
     private DcMotor intake, shooter;    // Mechanisms (Expansion Hub)
+    private Servo serv;                 // Servo named "serv"
 
     // ======================= SETTINGS =======================
     // Power levels
@@ -39,6 +44,10 @@ public class Code4266 extends LinearOpMode {
     private static final int    SHOOTER_MIN_PERCENT     = 0;
     private static final int    SHOOTER_MAX_PERCENT     = 100;
     private static final int    SHOOTER_STEP_PERCENT    = 1;   // change per D-Pad press
+
+    // Servo positions (0.0 to 1.0). Starts at SERVO_START_POSITION; D-Pad Up toggles to SERVO_TOGGLE_POSITION.
+    private static final double SERVO_START_POSITION  = 0.0;
+    private static final double SERVO_TOGGLE_POSITION = 0.5;   // change this to the position you want
 
     // Motor directions - change these if a motor spins the wrong way.
     // Left side is reversed for a standard mecanum layout.
@@ -55,11 +64,16 @@ public class Code4266 extends LinearOpMode {
     // ======================= STATE =======================
     private boolean slowMode = false;    // toggled by Y
     private boolean shooterOn = false;   // toggled by right bumper
+    private boolean servoToggled = false; // toggled by gamepad 1 D-Pad Up (false = start position)
     private int shooterPercent = SHOOTER_DEFAULT_PERCENT;  // current shooter speed, kept until changed
 
     // Previous button states, used for edge detection (so one press = one toggle)
     private boolean lastY = false;
+    private int intakeMode = 0;          // 0 = off, 1 = forward, -1 = reverse
+    private boolean lastLeftBumper = false;
+    private boolean lastA = false;
     private boolean lastRightBumper = false;
+    private boolean lastServoDpadUp = false;  // gamepad 1 D-Pad Up (servo)
     private boolean lastDpadUp = false;
     private boolean lastDpadDown = false;
 
@@ -78,6 +92,7 @@ public class Code4266 extends LinearOpMode {
             driveMecanum();
             controlIntake();
             controlShooter();
+            controlServo();
             updateTelemetry();
         }
 
@@ -95,6 +110,7 @@ public class Code4266 extends LinearOpMode {
 
         intake  = hardwareMap.get(DcMotor.class, "intake");
         shooter = hardwareMap.get(DcMotor.class, "shooter");
+        serv    = hardwareMap.get(Servo.class, "serv");
 
         // Directions
         FR.setDirection(FR_DIR);
@@ -122,13 +138,17 @@ public class Code4266 extends LinearOpMode {
         intake.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
         shooter.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
 
+        // Servo starts at position 0
+        serv.setPosition(SERVO_START_POSITION);
+
         stopAllMotors();
     }
 
     // ======================= TOGGLES (EDGE DETECTION) =======================
     /**
-     * Y toggles slow mode, Right Bumper toggles the shooter,
-     * D-Pad Up/Down adjust the shooter speed by 1% per press.
+     * Gamepad 1: Y toggles slow mode, Left Bumper toggles intake forward,
+     * A toggles intake reverse, Right Bumper toggles the shooter.
+     * Gamepad 2: D-Pad Up/Down adjust the shooter speed by 1% per press.
      * A toggle only fires on the moment the button goes from released to pressed,
      * so holding the button does not flip the state repeatedly.
      */
@@ -139,23 +159,43 @@ public class Code4266 extends LinearOpMode {
         }
         lastY = gamepad1.y;
 
+        // Left Bumper - intake forward toggle (pressing again turns it off;
+        // pressing it while reverse is on switches to forward)
+        if (gamepad1.left_bumper && !lastLeftBumper) {
+            intakeMode = (intakeMode == 1) ? 0 : 1;
+        }
+        lastLeftBumper = gamepad1.left_bumper;
+
+        // A - intake reverse toggle (pressing again turns it off;
+        // pressing it while forward is on switches to reverse)
+        if (gamepad1.a && !lastA) {
+            intakeMode = (intakeMode == -1) ? 0 : -1;
+        }
+        lastA = gamepad1.a;
+
         // Right Bumper - shooter toggle
         if (gamepad1.right_bumper && !lastRightBumper) {
             shooterOn = !shooterOn;
         }
         lastRightBumper = gamepad1.right_bumper;
 
-        // D-Pad Up - shooter speed +1% (one step per press, value is kept)
-        if (gamepad1.dpad_up && !lastDpadUp) {
+        // Gamepad 1 D-Pad Up - servo toggle (start position <-> toggle position)
+        if (gamepad1.dpad_up && !lastServoDpadUp) {
+            servoToggled = !servoToggled;
+        }
+        lastServoDpadUp = gamepad1.dpad_up;
+
+        // Gamepad 2 D-Pad Up - shooter speed +1% (one step per press, value is kept)
+        if (gamepad2.dpad_up && !lastDpadUp) {
             shooterPercent = Math.min(SHOOTER_MAX_PERCENT, shooterPercent + SHOOTER_STEP_PERCENT);
         }
-        lastDpadUp = gamepad1.dpad_up;
+        lastDpadUp = gamepad2.dpad_up;
 
-        // D-Pad Down - shooter speed -1% (one step per press, value is kept)
-        if (gamepad1.dpad_down && !lastDpadDown) {
+        // Gamepad 2 D-Pad Down - shooter speed -1% (one step per press, value is kept)
+        if (gamepad2.dpad_down && !lastDpadDown) {
             shooterPercent = Math.max(SHOOTER_MIN_PERCENT, shooterPercent - SHOOTER_STEP_PERCENT);
         }
-        lastDpadDown = gamepad1.dpad_down;
+        lastDpadDown = gamepad2.dpad_down;
     }
 
     // ======================= DRIVETRAIN =======================
@@ -188,20 +228,12 @@ public class Code4266 extends LinearOpMode {
 
     // ======================= INTAKE =======================
     /**
-     * Hold Left Bumper = forward, hold A = reverse, neither = stop.
-     * If both are pressed at the same time, the intake stops to avoid conflicting commands.
+     * Intake state is set by the toggles in handleToggles():
+     * forward (Left Bumper), reverse (A), or off. Forward and reverse can never
+     * be on at the same time, so there are no conflicting commands.
      */
     private void controlIntake() {
-        boolean forward = gamepad1.left_bumper;
-        boolean reverse = gamepad1.a;
-
-        if (forward && !reverse) {
-            intake.setPower(INTAKE_POWER);
-        } else if (reverse && !forward) {
-            intake.setPower(-INTAKE_POWER);
-        } else {
-            intake.setPower(0);
-        }
+        intake.setPower(intakeMode * INTAKE_POWER);
     }
 
     // ======================= SHOOTER =======================
@@ -210,16 +242,23 @@ public class Code4266 extends LinearOpMode {
         shooter.setPower(shooterOn ? shooterPercent / 100.0 : 0);
     }
 
+    // ======================= SERVO =======================
+    /** Moves the servo to the start position (0) or the toggled position. */
+    private void controlServo() {
+        serv.setPosition(servoToggled ? SERVO_TOGGLE_POSITION : SERVO_START_POSITION);
+    }
+
     // ======================= TELEMETRY =======================
     private void updateTelemetry() {
         telemetry.addData("Slow Mode (Y)", slowMode ? "ON (50%)" : "OFF (100%)");
         telemetry.addData("Shooter (Right Bumper)", shooterOn ? "ON" : "OFF");
-        telemetry.addData("Shooter Speed (D-Pad Up/Down)", shooterPercent + "%");
+        telemetry.addData("Shooter Speed (Gamepad 2 D-Pad)", shooterPercent + "%");
 
         String intakeState = "OFF";
-        if (gamepad1.left_bumper && !gamepad1.a) intakeState = "FORWARD";
-        else if (gamepad1.a && !gamepad1.left_bumper) intakeState = "REVERSE";
+        if (intakeMode == 1) intakeState = "FORWARD";
+        else if (intakeMode == -1) intakeState = "REVERSE";
         telemetry.addData("Intake (Left Bumper / A)", intakeState);
+        telemetry.addData("Servo (D-Pad Up)", servoToggled ? SERVO_TOGGLE_POSITION : SERVO_START_POSITION);
         telemetry.update();
     }
 
