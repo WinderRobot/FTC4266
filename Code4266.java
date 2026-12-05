@@ -13,7 +13,7 @@ import com.qualcomm.robotcore.hardware.DcMotorSimple;
  *   Left stick X ........ Strafe left / right
  *   Right stick X ....... Turn left / right
  *   Y (toggle) .......... Slow mode ON/OFF (drivetrain at 50% when ON, 100% when OFF)
- *   B (hold) ............ Intake forward
+ *   Left Bumper (hold) .. Intake forward
  *   D-Pad Up (hold) ..... Intake reverse (eject)
  *   Right Bumper (toggle) Shooter ON/OFF (70%)
  *
@@ -167,11 +167,11 @@ public class Code4266 extends LinearOpMode {
 
     // ======================= INTAKE =======================
     /**
-     * Hold B = forward, hold D-Pad Up = reverse, neither = stop.
+     * Hold Left Bumper = forward, hold D-Pad Up = reverse, neither = stop.
      * If both are pressed at the same time, the intake stops to avoid conflicting commands.
      */
     private void controlIntake() {
-        boolean forward = gamepad1.b;
+        boolean forward = gamepad1.left_bumper;
         boolean reverse = gamepad1.dpad_up;
 
         if (forward && !reverse) {
@@ -195,9 +195,9 @@ public class Code4266 extends LinearOpMode {
         telemetry.addData("Shooter (Right Bumper)", shooterOn ? "ON (70%)" : "OFF");
 
         String intakeState = "OFF";
-        if (gamepad1.b && !gamepad1.dpad_up) intakeState = "FORWARD";
-        else if (gamepad1.dpad_up && !gamepad1.b) intakeState = "REVERSE";
-        telemetry.addData("Intake (B / D-Pad Up)", intakeState);
+        if (gamepad1.left_bumper && !gamepad1.dpad_up) intakeState = "FORWARD";
+        else if (gamepad1.dpad_up && !gamepad1.left_bumper) intakeState = "REVERSE";
+        telemetry.addData("Intake (Left Bumper / D-Pad Up)", intakeState);
         telemetry.update();
     }
 
