@@ -47,7 +47,7 @@ public class Code4266 extends LinearOpMode {
 
     // Continuous servo power (0.0 = stopped). It only ever spins forward.
     private static final double SERVO_FORWARD_POWER = 1.0;
-    private static final DcMotorSimple.Direction SERV_DIR = DcMotorSimple.Direction.FORWARD; // flip if "forward" spins the wrong way
+    private static final DcMotorSimple.Direction SERV_DIR = DcMotorSimple.Direction.REVERSE; // set to REVERSE so the servo spins the opposite way
 
     // Motor directions - change these if a motor spins the wrong way.
     // Left side is reversed for a standard mecanum layout.
