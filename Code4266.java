@@ -17,7 +17,7 @@ import com.qualcomm.robotcore.hardware.Servo;
  *   Left Bumper (toggle)  Intake forward ON/OFF
  *   A (toggle) .......... Intake reverse (eject) ON/OFF
  *   Right Bumper (toggle) Shooter ON/OFF (starts at 70%)
- *   D-Pad Up (toggle) ... Servo "serv" moves between position 0 and its toggled position
+ *   D-Pad Up ............ Servo "serv" goes forward (from position 0 to its forward position)
  *
  * GAMEPAD 2 CONTROLS
  *   D-Pad Up ............ Shooter speed +1% per press (stays at the new value)
@@ -45,9 +45,9 @@ public class Code4266 extends LinearOpMode {
     private static final int    SHOOTER_MAX_PERCENT     = 100;
     private static final int    SHOOTER_STEP_PERCENT    = 1;   // change per D-Pad press
 
-    // Servo positions (0.0 to 1.0). Starts at SERVO_START_POSITION; D-Pad Up toggles to SERVO_TOGGLE_POSITION.
+    // Servo positions (0.0 to 1.0). Starts at SERVO_START_POSITION; D-Pad Up sends it to SERVO_FORWARD_POSITION.
     private static final double SERVO_START_POSITION  = 0.0;
-    private static final double SERVO_TOGGLE_POSITION = 0.5;   // change this to the position you want
+    private static final double SERVO_FORWARD_POSITION = 0.5;  // change this to how far forward you want it
 
     // Motor directions - change these if a motor spins the wrong way.
     // Left side is reversed for a standard mecanum layout.
@@ -64,7 +64,7 @@ public class Code4266 extends LinearOpMode {
     // ======================= STATE =======================
     private boolean slowMode = false;    // toggled by Y
     private boolean shooterOn = false;   // toggled by right bumper
-    private boolean servoToggled = false; // toggled by gamepad 1 D-Pad Up (false = start position)
+    private boolean servoForward = false;  // set to true by gamepad 1 D-Pad Up (false = start position)
     private int shooterPercent = SHOOTER_DEFAULT_PERCENT;  // current shooter speed, kept until changed
 
     // Previous button states, used for edge detection (so one press = one toggle)
@@ -73,7 +73,6 @@ public class Code4266 extends LinearOpMode {
     private boolean lastLeftBumper = false;
     private boolean lastA = false;
     private boolean lastRightBumper = false;
-    private boolean lastServoDpadUp = false;  // gamepad 1 D-Pad Up (servo)
     private boolean lastDpadUp = false;
     private boolean lastDpadDown = false;
 
@@ -179,11 +178,10 @@ public class Code4266 extends LinearOpMode {
         }
         lastRightBumper = gamepad1.right_bumper;
 
-        // Gamepad 1 D-Pad Up - servo toggle (start position <-> toggle position)
-        if (gamepad1.dpad_up && !lastServoDpadUp) {
-            servoToggled = !servoToggled;
+        // Gamepad 1 D-Pad Up - servo goes forward (it does not toggle back)
+        if (gamepad1.dpad_up) {
+            servoForward = true;
         }
-        lastServoDpadUp = gamepad1.dpad_up;
 
         // Gamepad 2 D-Pad Up - shooter speed +1% (one step per press, value is kept)
         if (gamepad2.dpad_up && !lastDpadUp) {
@@ -243,9 +241,9 @@ public class Code4266 extends LinearOpMode {
     }
 
     // ======================= SERVO =======================
-    /** Moves the servo to the start position (0) or the toggled position. */
+    /** Servo stays at 0 until D-Pad Up is pressed, then goes to its forward position. */
     private void controlServo() {
-        serv.setPosition(servoToggled ? SERVO_TOGGLE_POSITION : SERVO_START_POSITION);
+        serv.setPosition(servoForward ? SERVO_FORWARD_POSITION : SERVO_START_POSITION);
     }
 
     // ======================= TELEMETRY =======================
@@ -258,7 +256,7 @@ public class Code4266 extends LinearOpMode {
         if (intakeMode == 1) intakeState = "FORWARD";
         else if (intakeMode == -1) intakeState = "REVERSE";
         telemetry.addData("Intake (Left Bumper / A)", intakeState);
-        telemetry.addData("Servo (D-Pad Up)", servoToggled ? SERVO_TOGGLE_POSITION : SERVO_START_POSITION);
+        telemetry.addData("Servo (D-Pad Up)", servoForward ? SERVO_FORWARD_POSITION : SERVO_START_POSITION);
         telemetry.update();
     }
 
