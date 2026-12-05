@@ -4,7 +4,7 @@ import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorSimple;
-import com.qualcomm.robotcore.hardware.Servo;
+import com.qualcomm.robotcore.hardware.CRServo;
 
 /**
  * Code4266 - FTC TeleOp for REV Control Hub / Expansion Hub (Java).
@@ -17,7 +17,7 @@ import com.qualcomm.robotcore.hardware.Servo;
  *   Left Bumper (toggle)  Intake forward ON/OFF
  *   A (toggle) .......... Intake reverse (eject) ON/OFF
  *   Right Bumper (toggle) Shooter ON/OFF (starts at 70%)
- *   D-Pad Up ............ Servo "serv" goes forward (from position 0 to its forward position)
+ *   D-Pad Up (toggle) ... Continuous servo "serv" spins forward ON/OFF
  *
  * GAMEPAD 2 CONTROLS
  *   D-Pad Up ............ Shooter speed +1% per press (stays at the new value)
@@ -33,7 +33,7 @@ public class Code4266 extends LinearOpMode {
     // ======================= HARDWARE =======================
     private DcMotor FR, BR, BL, FL;     // Drivetrain (Control Hub)
     private DcMotor intake, shooter;    // Mechanisms (Expansion Hub)
-    private Servo serv;                 // Servo named "serv"
+    private CRServo serv;               // Continuous rotation servo named "serv"
 
     // ======================= SETTINGS =======================
     // Power levels
@@ -45,9 +45,9 @@ public class Code4266 extends LinearOpMode {
     private static final int    SHOOTER_MAX_PERCENT     = 100;
     private static final int    SHOOTER_STEP_PERCENT    = 1;   // change per D-Pad press
 
-    // Servo positions (0.0 to 1.0). Starts at SERVO_START_POSITION; D-Pad Up sends it to SERVO_FORWARD_POSITION.
-    private static final double SERVO_START_POSITION  = 0.0;
-    private static final double SERVO_FORWARD_POSITION = 0.5;  // change this to how far forward you want it
+    // Continuous servo power (0.0 = stopped). It only ever spins forward.
+    private static final double SERVO_FORWARD_POWER = 1.0;
+    private static final DcMotorSimple.Direction SERV_DIR = DcMotorSimple.Direction.FORWARD; // flip if "forward" spins the wrong way
 
     // Motor directions - change these if a motor spins the wrong way.
     // Left side is reversed for a standard mecanum layout.
@@ -64,7 +64,7 @@ public class Code4266 extends LinearOpMode {
     // ======================= STATE =======================
     private boolean slowMode = false;    // toggled by Y
     private boolean shooterOn = false;   // toggled by right bumper
-    private boolean servoForward = false;  // set to true by gamepad 1 D-Pad Up (false = start position)
+    private boolean servoOn = false;      // toggled by gamepad 1 D-Pad Up (spins forward when ON)
     private int shooterPercent = SHOOTER_DEFAULT_PERCENT;  // current shooter speed, kept until changed
 
     // Previous button states, used for edge detection (so one press = one toggle)
@@ -73,6 +73,7 @@ public class Code4266 extends LinearOpMode {
     private boolean lastLeftBumper = false;
     private boolean lastA = false;
     private boolean lastRightBumper = false;
+    private boolean lastServoDpadUp = false;  // gamepad 1 D-Pad Up (servo)
     private boolean lastDpadUp = false;
     private boolean lastDpadDown = false;
 
@@ -109,7 +110,7 @@ public class Code4266 extends LinearOpMode {
 
         intake  = hardwareMap.get(DcMotor.class, "intake");
         shooter = hardwareMap.get(DcMotor.class, "shooter");
-        serv    = hardwareMap.get(Servo.class, "serv");
+        serv    = hardwareMap.get(CRServo.class, "serv");
 
         // Directions
         FR.setDirection(FR_DIR);
@@ -137,8 +138,9 @@ public class Code4266 extends LinearOpMode {
         intake.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
         shooter.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
 
-        // Servo starts at position 0
-        serv.setPosition(SERVO_START_POSITION);
+        // Continuous servo starts stopped
+        serv.setDirection(SERV_DIR);
+        serv.setPower(0);
 
         stopAllMotors();
     }
@@ -178,10 +180,11 @@ public class Code4266 extends LinearOpMode {
         }
         lastRightBumper = gamepad1.right_bumper;
 
-        // Gamepad 1 D-Pad Up - servo goes forward (it does not toggle back)
-        if (gamepad1.dpad_up) {
-            servoForward = true;
+        // Gamepad 1 D-Pad Up - continuous servo toggle (spins forward when ON)
+        if (gamepad1.dpad_up && !lastServoDpadUp) {
+            servoOn = !servoOn;
         }
+        lastServoDpadUp = gamepad1.dpad_up;
 
         // Gamepad 2 D-Pad Up - shooter speed +1% (one step per press, value is kept)
         if (gamepad2.dpad_up && !lastDpadUp) {
@@ -241,9 +244,9 @@ public class Code4266 extends LinearOpMode {
     }
 
     // ======================= SERVO =======================
-    /** Servo stays at 0 until D-Pad Up is pressed, then goes to its forward position. */
+    /** Continuous servo spins forward when ON, stops when OFF. */
     private void controlServo() {
-        serv.setPosition(servoForward ? SERVO_FORWARD_POSITION : SERVO_START_POSITION);
+        serv.setPower(servoOn ? SERVO_FORWARD_POWER : 0);
     }
 
     // ======================= TELEMETRY =======================
@@ -256,7 +259,7 @@ public class Code4266 extends LinearOpMode {
         if (intakeMode == 1) intakeState = "FORWARD";
         else if (intakeMode == -1) intakeState = "REVERSE";
         telemetry.addData("Intake (Left Bumper / A)", intakeState);
-        telemetry.addData("Servo (D-Pad Up)", servoForward ? SERVO_FORWARD_POSITION : SERVO_START_POSITION);
+        telemetry.addData("Servo (D-Pad Up)", servoOn ? "FORWARD" : "OFF");
         telemetry.update();
     }
 
@@ -268,5 +271,6 @@ public class Code4266 extends LinearOpMode {
         FL.setPower(0);
         intake.setPower(0);
         shooter.setPower(0);
+        serv.setPower(0);
     }
 }
