@@ -14,8 +14,10 @@ import com.qualcomm.robotcore.hardware.DcMotorSimple;
  *   Right stick X ....... Turn left / right
  *   Y (toggle) .......... Slow mode ON/OFF (drivetrain at 50% when ON, 100% when OFF)
  *   Left Bumper (hold) .. Intake forward
- *   D-Pad Up (hold) ..... Intake reverse (eject)
- *   Right Bumper (toggle) Shooter ON/OFF (70%)
+ *   A (hold) ............ Intake reverse (eject)
+ *   Right Bumper (toggle) Shooter ON/OFF (starts at 70%)
+ *   D-Pad Up ............ Shooter speed +1% per press (stays at the new value)
+ *   D-Pad Down .......... Shooter speed -1% per press (stays at the new value)
  *
  * ROBOT CONFIGURATION (names must match exactly)
  *   Control Hub:   FR = port 0, BR = port 1, BL = port 2, FL = port 3
@@ -33,7 +35,10 @@ public class Code4266 extends LinearOpMode {
     private static final double SLOW_MODE_SCALE = 0.50;  // drivetrain power when slow mode is ON
     private static final double FULL_SCALE      = 1.00;  // drivetrain power when slow mode is OFF
     private static final double INTAKE_POWER    = 1.00;  // intake forward/reverse power
-    private static final double SHOOTER_POWER   = 0.70;  // shooter power when ON
+    private static final int    SHOOTER_DEFAULT_PERCENT = 70;  // shooter speed at start
+    private static final int    SHOOTER_MIN_PERCENT     = 0;
+    private static final int    SHOOTER_MAX_PERCENT     = 100;
+    private static final int    SHOOTER_STEP_PERCENT    = 1;   // change per D-Pad press
 
     // Motor directions - change these if a motor spins the wrong way.
     // Left side is reversed for a standard mecanum layout.
@@ -50,10 +55,13 @@ public class Code4266 extends LinearOpMode {
     // ======================= STATE =======================
     private boolean slowMode = false;    // toggled by Y
     private boolean shooterOn = false;   // toggled by right bumper
+    private int shooterPercent = SHOOTER_DEFAULT_PERCENT;  // current shooter speed, kept until changed
 
     // Previous button states, used for edge detection (so one press = one toggle)
     private boolean lastY = false;
     private boolean lastRightBumper = false;
+    private boolean lastDpadUp = false;
+    private boolean lastDpadDown = false;
 
     @Override
     public void runOpMode() {
@@ -119,7 +127,8 @@ public class Code4266 extends LinearOpMode {
 
     // ======================= TOGGLES (EDGE DETECTION) =======================
     /**
-     * Y toggles slow mode, Right Bumper toggles the shooter.
+     * Y toggles slow mode, Right Bumper toggles the shooter,
+     * D-Pad Up/Down adjust the shooter speed by 1% per press.
      * A toggle only fires on the moment the button goes from released to pressed,
      * so holding the button does not flip the state repeatedly.
      */
@@ -135,6 +144,18 @@ public class Code4266 extends LinearOpMode {
             shooterOn = !shooterOn;
         }
         lastRightBumper = gamepad1.right_bumper;
+
+        // D-Pad Up - shooter speed +1% (one step per press, value is kept)
+        if (gamepad1.dpad_up && !lastDpadUp) {
+            shooterPercent = Math.min(SHOOTER_MAX_PERCENT, shooterPercent + SHOOTER_STEP_PERCENT);
+        }
+        lastDpadUp = gamepad1.dpad_up;
+
+        // D-Pad Down - shooter speed -1% (one step per press, value is kept)
+        if (gamepad1.dpad_down && !lastDpadDown) {
+            shooterPercent = Math.max(SHOOTER_MIN_PERCENT, shooterPercent - SHOOTER_STEP_PERCENT);
+        }
+        lastDpadDown = gamepad1.dpad_down;
     }
 
     // ======================= DRIVETRAIN =======================
@@ -167,12 +188,12 @@ public class Code4266 extends LinearOpMode {
 
     // ======================= INTAKE =======================
     /**
-     * Hold Left Bumper = forward, hold D-Pad Up = reverse, neither = stop.
+     * Hold Left Bumper = forward, hold A = reverse, neither = stop.
      * If both are pressed at the same time, the intake stops to avoid conflicting commands.
      */
     private void controlIntake() {
         boolean forward = gamepad1.left_bumper;
-        boolean reverse = gamepad1.dpad_up;
+        boolean reverse = gamepad1.a;
 
         if (forward && !reverse) {
             intake.setPower(INTAKE_POWER);
@@ -184,20 +205,21 @@ public class Code4266 extends LinearOpMode {
     }
 
     // ======================= SHOOTER =======================
-    /** Shooter runs at 70% when toggled ON by the right bumper, stops completely when OFF. */
+    /** Shooter runs at the current percent when toggled ON by the right bumper, stops completely when OFF. */
     private void controlShooter() {
-        shooter.setPower(shooterOn ? SHOOTER_POWER : 0);
+        shooter.setPower(shooterOn ? shooterPercent / 100.0 : 0);
     }
 
     // ======================= TELEMETRY =======================
     private void updateTelemetry() {
         telemetry.addData("Slow Mode (Y)", slowMode ? "ON (50%)" : "OFF (100%)");
-        telemetry.addData("Shooter (Right Bumper)", shooterOn ? "ON (70%)" : "OFF");
+        telemetry.addData("Shooter (Right Bumper)", shooterOn ? "ON" : "OFF");
+        telemetry.addData("Shooter Speed (D-Pad Up/Down)", shooterPercent + "%");
 
         String intakeState = "OFF";
-        if (gamepad1.left_bumper && !gamepad1.dpad_up) intakeState = "FORWARD";
-        else if (gamepad1.dpad_up && !gamepad1.left_bumper) intakeState = "REVERSE";
-        telemetry.addData("Intake (Left Bumper / D-Pad Up)", intakeState);
+        if (gamepad1.left_bumper && !gamepad1.a) intakeState = "FORWARD";
+        else if (gamepad1.a && !gamepad1.left_bumper) intakeState = "REVERSE";
+        telemetry.addData("Intake (Left Bumper / A)", intakeState);
         telemetry.update();
     }
 
