@@ -15,7 +15,7 @@ import com.qualcomm.robotcore.hardware.DcMotorSimple;
  *   Y (toggle) .......... Slow mode ON/OFF (drivetrain at 50% when ON, 100% when OFF)
  *   B (hold) ............ Intake forward
  *   D-Pad Up (hold) ..... Intake reverse (eject)
- *   A (toggle) .......... Shooter ON/OFF (70%)
+ *   Right Bumper (toggle) Shooter ON/OFF (70%)
  *
  * ROBOT CONFIGURATION (names must match exactly)
  *   Control Hub:   FR = port 0, BR = port 1, BL = port 2, FL = port 3
@@ -49,11 +49,11 @@ public class Code4266 extends LinearOpMode {
 
     // ======================= STATE =======================
     private boolean slowMode = false;    // toggled by Y
-    private boolean shooterOn = false;   // toggled by A
+    private boolean shooterOn = false;   // toggled by right bumper
 
     // Previous button states, used for edge detection (so one press = one toggle)
     private boolean lastY = false;
-    private boolean lastA = false;
+    private boolean lastRightBumper = false;
 
     @Override
     public void runOpMode() {
@@ -119,7 +119,7 @@ public class Code4266 extends LinearOpMode {
 
     // ======================= TOGGLES (EDGE DETECTION) =======================
     /**
-     * Y toggles slow mode, A toggles the shooter.
+     * Y toggles slow mode, Right Bumper toggles the shooter.
      * A toggle only fires on the moment the button goes from released to pressed,
      * so holding the button does not flip the state repeatedly.
      */
@@ -130,11 +130,11 @@ public class Code4266 extends LinearOpMode {
         }
         lastY = gamepad1.y;
 
-        // A - shooter toggle
-        if (gamepad1.a && !lastA) {
+        // Right Bumper - shooter toggle
+        if (gamepad1.right_bumper && !lastRightBumper) {
             shooterOn = !shooterOn;
         }
-        lastA = gamepad1.a;
+        lastRightBumper = gamepad1.right_bumper;
     }
 
     // ======================= DRIVETRAIN =======================
@@ -184,15 +184,15 @@ public class Code4266 extends LinearOpMode {
     }
 
     // ======================= SHOOTER =======================
-    /** Shooter runs at 70% when toggled ON by A, stops completely when OFF. */
+    /** Shooter runs at 70% when toggled ON by the right bumper, stops completely when OFF. */
     private void controlShooter() {
         shooter.setPower(shooterOn ? SHOOTER_POWER : 0);
     }
 
     // ======================= TELEMETRY =======================
     private void updateTelemetry() {
-        telemetry.addData("Slow Mode (Y)", slowMode ? "ON" : "OFF");
-        telemetry.addData("Shooter (A)", shooterOn ? "ON" : "OFF");
+        telemetry.addData("Slow Mode (Y)", slowMode ? "ON (50%)" : "OFF (100%)");
+        telemetry.addData("Shooter (Right Bumper)", shooterOn ? "ON (70%)" : "OFF");
 
         String intakeState = "OFF";
         if (gamepad1.b && !gamepad1.dpad_up) intakeState = "FORWARD";
